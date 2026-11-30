@@ -44,7 +44,8 @@ plt.rcParams["axes.spines.top"] = False
 plt.rcParams["axes.spines.right"] = False
 
 COLOR = {"긍정": "#2E8B57", "부정": "#C8443A", "중립": "#A9A9A9", "관계없음": "#E3E3E3"}
-LEAN_COLOR = {"진보": "#3A6EA5", "보수": "#C8443A", "경제": "#D9A441"}
+LEAN_COLOR = {"진보": "#4F7CAC", "보수": "#E07A5F", "경제": "#81B29A"}
+TEXT, SUB, MAIN, ACCENT = "#2B2D42", "#6C757D", "#4F7CAC", "#E07A5F"   # 글자·보조글자·기본선·강조색
 LABELS = ["긍정", "부정", "중립", "관계없음"]
 AREAS = ["현금 지원", "육아휴직·근로시간", "보육·돌봄", "주거", "교육비", "일·가정 양립"]
 LEANS = ["진보", "보수", "경제"]
@@ -128,26 +129,75 @@ print("\n[1] 원본 데이터 EDA")
 ok = art[art["fetch_status"] == "ok"].copy()
 ok["year"] = ok["pub_date"].str[:4]
 
-fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
-cnt = ok.groupby(["press", "outlet_lean"]).size().reset_index(name="n").sort_values("n")
-axes[0].barh(cnt["press"], cnt["n"], color=[LEAN_COLOR[l] for l in cnt["outlet_lean"]])
-axes[0].set_title("언론사별 수집 기사 수 (본문 수집 성공)")
+# 그림 2-1: 왼쪽 = 언론사별 기사 수(성향별로 묶음), 오른쪽 = 연도별 기사 수(성향별 누적)
+fig, axes = plt.subplots(1, 2, figsize=(12, 4.6), gridspec_kw={"width_ratios": [1, 1.15]})
+cnt = ok.groupby(["outlet_lean", "press"]).size().reset_index(name="n")
+cnt["lean_order"] = cnt["outlet_lean"].map({l: i for i, l in enumerate(LEANS)})
+cnt = cnt.sort_values(["lean_order", "n"], ascending=[False, True]).reset_index(drop=True)
+ax = axes[0]
+ax.barh(cnt["press"] + "  (" + cnt["outlet_lean"] + ")", cnt["n"],
+        color=[LEAN_COLOR[l] for l in cnt["outlet_lean"]], height=0.65)
+for i, v in enumerate(cnt["n"]):
+    ax.text(v + 10, i, f"{v:,}건", va="center", fontsize=9, color=TEXT)
+ax.set_xlim(0, cnt["n"].max() * 1.18)
+ax.set_title("① 언론사별 기사 수", loc="left", fontsize=12, fontweight="bold", color=TEXT)
+ax.set_xticks([]); ax.spines["bottom"].set_visible(False); ax.spines["left"].set_visible(False)
+ax.tick_params(axis="y", length=0, labelsize=10)
+
+yr = pd.crosstab(ok["year"], ok["outlet_lean"]).reindex(columns=LEANS, fill_value=0)
+ax = axes[1]
+bottom = pd.Series(0, index=yr.index)
 for l in LEANS:
-    axes[0].bar(0, 0, color=LEAN_COLOR[l], label=l)
-axes[0].legend(frameon=False)
-yr = pd.crosstab(ok["year"], ok["press"])
-yr.plot(kind="bar", stacked=True, ax=axes[1], colormap="tab20", width=0.8)
-axes[1].set_title("연도별·언론사별 기사 수"); axes[1].set_xlabel(""); axes[1].legend(fontsize=7, frameon=False)
-axes[1].tick_params(axis="x", rotation=0)
+    ax.bar(yr.index, yr[l], bottom=bottom, color=LEAN_COLOR[l], label=l, width=0.62, edgecolor="white", linewidth=1)
+    for x, (v, b) in enumerate(zip(yr[l], bottom)):
+        if v >= 40:
+            ax.text(x, b + v / 2, f"{v}", ha="center", va="center", fontsize=8.5, color="white")
+    bottom += yr[l]
+for x, t in enumerate(bottom):
+    ax.text(x, t + 12, f"{t:,}", ha="center", va="bottom", fontsize=9.5, fontweight="bold", color=TEXT)
+ax.set_ylim(0, bottom.max() * 1.15)
+ax.set_title("② 연도별 기사 수 (언론 성향별)", loc="left", fontsize=12, fontweight="bold", color=TEXT)
+ax.set_yticks([]); ax.spines["left"].set_visible(False)
+ax.tick_params(axis="x", length=0, labelsize=10)
+ax.legend(ncol=3, frameon=False, loc="upper left", fontsize=9)
+ax.text(0, -0.13, "※ 경제지는 2021년 0건, 2022년 36건뿐 (한국경제 2021~2024년 기사 수집 실패)",
+        transform=ax.transAxes, fontsize=9, color=SUB)
+fig.suptitle(f"본문 수집에 성공한 기사 {len(ok):,}건", x=0.01, ha="left", fontsize=13, fontweight="bold", color=TEXT)
 save(fig, "eda_01_press_year.png")
 yr.to_csv(RES / "eda_articles_year_press.csv", encoding="utf-8-sig")
 
-fig, ax = plt.subplots(figsize=(12, 3.8))
-m = df.groupby("month")["sent_id"].count()
-art_m = pd.to_datetime(sent.drop_duplicates("aid")["pub_date"], errors="coerce").dt.to_period("M").value_counts().sort_index()
-ax.plot(art_m.index.to_timestamp(), art_m.values, color="#3A6EA5", marker=".", label="기사 수")
-mark_policies(ax, "#C8443A")
-ax.set_title("월별 분석 대상 기사 수와 주요 정책 시행 시점"); ax.set_ylabel("기사 수")
+# 그림 2-2: 월별 기사 수 + 연도별 월평균 + 정책 시행 시점(가로 글씨)
+art_m = (pd.to_datetime(sent.drop_duplicates("aid")["pub_date"], errors="coerce")
+         .dt.to_period("M").value_counts().sort_index())
+xs = art_m.index.to_timestamp()
+fig, ax = plt.subplots(figsize=(12, 4.4))
+ax.fill_between(xs, art_m.values, color=MAIN, alpha=0.12)
+ax.plot(xs, art_m.values, color=MAIN, lw=1.8)
+# 연도별 월평균 (가로 선 + 숫자)
+for y, s in art_m.groupby(art_m.index.year):
+    x0, x1 = s.index.min().to_timestamp(), s.index.max().to_timestamp()
+    ax.hlines(s.mean(), x0, x1, color=SUB, lw=1.2, ls=(0, (4, 2)))
+    ax.text(x0 + (x1 - x0) / 2, 4, f"{y}년\n월평균 {s.mean():.0f}건",
+            ha="center", va="bottom", fontsize=9, color=TEXT, fontweight="bold")
+# 정책 시행 시점: 위쪽 띠에 가로 글씨 (겹치지 않게 높이를 번갈아 배치)
+SHORT = {"첫만남이용권": "첫만남이용권", "부모급여": "부모급여", "6+6 부모육아휴직제": "6+6 육아휴직",
+         "신생아 특례대출": "신생아 특례대출", "늘봄학교 전국 확대": "늘봄학교 확대", "육아휴직 급여 인상": "육아휴직 급여 인상"}
+by_date = {}
+for name, (d, _) in POLICIES.items():
+    by_date.setdefault(d, []).append(SHORT.get(name, name))
+top = art_m.max() * 1.12
+for k, (d, names) in enumerate(sorted(by_date.items())):
+    x = pd.Period(d).to_timestamp()
+    yl = top + (14 if k % 2 else 4)
+    ax.vlines(x, 0, yl - 1, color=ACCENT, lw=1, ls=":")
+    ax.plot(x, yl - 1, marker="v", color=ACCENT, ms=5)
+    ax.text(x, yl, "·".join(names) + f" ({d[2:4]}.{d[5:]})", ha="center", va="bottom", fontsize=8.5, color=ACCENT)
+ax.set_ylim(0, top + 24)
+ax.set_xlim(xs.min() - pd.Timedelta(days=20), xs.max() + pd.Timedelta(days=20))
+ax.set_ylabel("기사 수", color=SUB)
+ax.grid(axis="y", color="#EEEEEE"); ax.set_axisbelow(True)
+ax.set_title("월별 기사 수: 2021년 월 20건 수준 → 2023년 이후 월 50건 안팎 \n회색 점선 = 그해 월평균, 주황 점선 = 정책 시행 시점",
+             loc="left", fontsize=12, fontweight="bold", color=TEXT)
 save(fig, "eda_02_monthly_articles.png")
 
 fig, axes = plt.subplots(1, 2, figsize=(12, 4))

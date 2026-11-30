@@ -84,7 +84,7 @@
 | 언론사 | 진보: 한겨레, 경향신문 / 보수: 조선일보, 중앙일보, 동아일보 / 경제지: 매일경제, 한국경제 |
 | 본문 수집 | 빅카인즈 엑셀은 본문 앞 200자만 제공하므로, 기사 원문 URL에서 본문을 수집 (`src/02b_fetch_bigkinds.py`) |
 | 본문 검증 | 추출한 본문이 빅카인즈 미리보기와 일치하는지 확인 → 7개 언론사 모두 일치율 1.0 |
-| 수집 원칙 | RFC 9309 기준으로 robots.txt를 확인하여 허용된 경로만 요청 (`src/robots_util.py`), 요청 간격 1~2초 |
+| 수집 원칙 | 각 언론사 사이트의 robots.txt(사이트가 "이 주소는 자동 수집하지 마세요"라고 적어 두는 파일)를 먼저 확인하고, 허용된 주소만 요청 (`src/robots_util.py`). robots.txt 읽는 규칙은 국제 표준 문서 RFC 9309 [14]를 따름. 서버에 부담을 주지 않도록 요청 간격 1~2초 |
 | 폐기한 방법 | 네이버 뉴스 검색 크롤링은 자동 접속 차단(캡차, HTTP 403)이 확인되어 우회하지 않고 폐기 |
 
 
@@ -111,13 +111,13 @@
 ### 2.3 원본 데이터 EDA
 
 ![언론사·연도별 기사 수](images/eda_01_press_year.png)
-*그림 2-1. 언론사별 수집 기사 수(왼쪽)와 연도별·언론사별 기사 수(오른쪽)*
+*그림 2-1. ① 언론사별 기사 수(괄호 = 언론 성향) ② 연도별 기사 수를 언론 성향별로 쌓은 막대 (막대 위 숫자 = 그해 합계)*
 
 - 수집 성공 기사는 매일경제 792, 중앙일보 736, 경향신문 591, 동아일보 540, 조선일보 528, 한겨레 380, 한국경제 285건이다.
 - 한국경제는 2025년 이후 기사만 있고, 매일경제는 2021년 기사가 없다.
 
 ![월별 기사 수](images/eda_02_monthly_articles.png)
-*그림 2-2. 월별 분석 대상 기사 수와 H2 기준 정책 시행 시점(점선)*
+*그림 2-2. 월별 분석 대상 기사 수. 회색 점선 = 그해 월평균, 주황 점선 = H2 기준 정책 시행 시점 (2021년은 7~12월, 2026년은 1~10월만 포함)*
 
 - 정제 후 기준으로 2021년 하반기 월 10~35건에서 2023년 이후 월 40~70건 수준으로 증가하였다. 본문 수집 전에 월별 상한(80건)을 적용했으므로, 이 그래프의 월별 기사 수는 실제 보도량이 아니라 분석 표본의 분포이다.
 
@@ -308,7 +308,8 @@ ELECTRA [10]는 문장 일부 토큰을 바꿔 넣고 각 토큰이 바뀌었는
 
 테스트 264문장 중 224문장을 맞혀 **정확도는 84.8%**이며, 검증 정확도(85.1%)와 비슷하다. 라벨별로 보면 다음과 같다.
 
-![테스트 혼동행렬](images/koelectra_confusion_matrix.png)
+<img src="images/koelectra_confusion_matrix.png" alt="테스트 혼동행렬" width="420">
+
 *그림 6-2. 테스트 데이터의 실제 라벨(세로)과 모델 예측(가로). 대각선 칸이 맞힌 문장 수*
 
 | 실제 라벨 | 문장 수 | 맞힌 문장 | 맞힌 비율 | 주로 틀린 방향 |
@@ -525,16 +526,17 @@ Capstone3/
 ---
 
 ## 10. 참고문헌
-[1] 국가데이터처. 「2025년 출생 통계」. 2026.8.26.  
-[2] 통계청. 「2024년 출생 통계」. 2025.8.  
-[3] 통계청. 「2023년 출생 통계」. 2024.8.28.  
-[4] OECD. *Society at a Glance 2024: OECD Social Indicators*. OECD Publishing, 2024.6.20.  
-[5] 대한민국 정부. 「제1~4차 저출산·고령사회 기본계획」. 2006, 2010, 2015, 2020.  
-[6] 동아일보·중앙일보 등, 2022.9.27. 윤석열 대통령 국무회의 발언 보도.  
-[7] 한국은행. 「초저출산 및 초고령사회: 극단적 인구구조의 원인, 영향, 대책」. 경제전망보고서(2023년 11월) 중장기 심층연구, 2023.12.3.  
-[8] Doepke, M., Hannusch, A., Kindermann, F., & Tertilt, M. (2022). *The Economics of Fertility: A New Era*. NBER Working Paper No. 29948.  
-[9] Entman, R. M. (1993). Framing: Toward clarification of a fractured paradigm. *Journal of Communication*, 43(4), 51–58.  
-[10] Clark, K., Luong, M.-T., Le, Q. V., & Manning, C. D. (2020). ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators. *ICLR 2020*.  
+[1] 국가데이터처. 「2025년 출생 통계」 보도자료. 2026.8.26. https://mods.go.kr/board.es?mid=a10301010000&bid=204&act=view&list_no=446625  
+[2] 통계청. 「2024년 출생 통계」 보도자료. 2025.8.27. https://mods.go.kr/board.es?mid=a10301010000&bid=204&act=view&list_no=438237  
+[3] 통계청. 「2023년 출생 통계」 보도자료. 2024.8.28. https://mods.go.kr/board.es?mid=a10301010000&bid=204&act=view&list_no=432388  
+[4] OECD. *Society at a Glance 2024: OECD Social Indicators*. OECD Publishing, 2024.6.20. https://www.oecd.org/en/publications/society-at-a-glance-2024_918d8db3-en.html  
+[5] 대한민국 정부. 「제1~4차 저출산·고령사회 기본계획」. 2006, 2010, 2015, 2020. 인구전략위원회(구 저출산고령사회위원회) 기본계획 게시판. https://www.betterfuture.go.kr/home/kor/M644300531/board.do  
+[6] 동아일보. 尹 "출산율에만 초점, 철저히 반성…저출산고령사회위 전면 개편". 2022.9.27. https://www.donga.com/news/Politics/article/all/20220927/115672281/1  
+[7] 한국은행. 「초저출산 및 초고령사회: 극단적 인구구조의 원인, 영향, 대책」. 경제전망보고서(2023년 11월) 중장기 심층연구, 2023.12.3. https://www.bok.or.kr/portal/bbs/B0000368/view.do?nttId=10081530&menuNo=201140  
+[8] Doepke, M., Hannusch, A., Kindermann, F., & Tertilt, M. (2022). *The Economics of Fertility: A New Era*. NBER Working Paper No. 29948. https://www.nber.org/papers/w29948  
+[9] Entman, R. M. (1993). Framing: Toward clarification of a fractured paradigm. *Journal of Communication*, 43(4), 51–58. https://doi.org/10.1111/j.1460-2466.1993.tb01304.x  
+[10] Clark, K., Luong, M.-T., Le, Q. V., & Manning, C. D. (2020). ELECTRA: Pre-training Text Encoders as Discriminators Rather Than Generators. *ICLR 2020*. https://arxiv.org/abs/2003.10555  
 [11] Park, J. (2020). KoELECTRA: Pretrained ELECTRA Model for Korean. GitHub. https://github.com/monologg/KoELECTRA  
 [12] 이민철. Kiwi(kiwipiepy): 한국어 형태소 분석기. GitHub. https://github.com/bab2min/kiwipiepy  
 [13] 한국언론진흥재단. 빅카인즈(BIG KINDS). https://www.bigkinds.or.kr  
+[14] Koster, M., Illyes, G., Zeller, H., & Sassman, L. (2022). RFC 9309: Robots Exclusion Protocol. IETF. https://www.rfc-editor.org/rfc/rfc9309  
