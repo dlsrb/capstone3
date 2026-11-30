@@ -21,3 +21,9 @@ koelectra/predictions*.csv
 # 모니터링 도구: 데이터베이스(기사 문장 포함)와 API 키는 올리지 않음
 monitor/database/
 .env
+
+# 기사 원문 문장이 들어간 샘플 (저작권)
+results/sample_article.md
+
+# 틀린 문장 목록 (기사 원문 문장 포함)
+koelectra/*_errors.csv
