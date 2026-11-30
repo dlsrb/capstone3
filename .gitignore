@@ -18,3 +18,6 @@ koelectra/.idea/
 koelectra/train_data.txt
 koelectra/test_data.txt
 koelectra/predictions*.csv
+# 모니터링 도구: 데이터베이스(기사 문장 포함)와 API 키는 올리지 않음
+monitor/database/
+.env

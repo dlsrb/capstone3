@@ -1,6 +1,6 @@
 """
 10_analysis.py
-EDA(원본·학습 데이터)와 결과 분석(H1~H3, 키워드 네트워크) 그래프·표를 한 번에 만든다.
+EDA(원본·학습 데이터)와 결과 분석(H1~H3, 부정 문장 키워드) 그래프·표를 한 번에 만든다.
 
 입력
     data/raw/news_articles.csv          수집 원본 (EDA)
@@ -13,20 +13,18 @@ EDA(원본·학습 데이터)와 결과 분석(H1~H3, 키워드 네트워크) �
     images/result_*.png   결과 분석
     results/*.csv         그래프에 쓴 수치 (원문 문장 없음 → GitHub 공개 가능)
 
-준비:  pip install kiwipiepy networkx matplotlib
+준비:  pip install kiwipiepy matplotlib
 실행:  python src/10_analysis.py      (전체 약 3~5분, 대부분 형태소 분석 시간)
 
 방법 설명 (보고서용)
     - 비율: 각 집단에서 '관계없음'을 뺀 문장(긍정+부정+중립) 중 긍정·부정이 차지하는 비율
     - 키워드: kiwipiepy로 명사(NNG·NNP)만 추출, 불용어 제거 후 빈도 계산
-    - 키워드 네트워크: 같은 문장에 함께 나온 명사 쌍을 연결(동시출현). 원 크기 = 빈도, 선 굵기 = 함께 나온 횟수
+    - 키워드 빈도: 한 문장에서 같은 명사는 1번만 세어, 그 명사가 나온 문장 수를 센다
 """
 import re
-from itertools import combinations
 from pathlib import Path
 
 import matplotlib.pyplot as plt
-import networkx as nx
 import pandas as pd
 from matplotlib import font_manager
 
@@ -229,35 +227,19 @@ save(fig, "result_H1_area_tone.png")
 pd.concat({"직접": h1_dir, "전체": h1_all}, axis=1).round(4).to_csv(RES / "result_H1_area_tone.csv", encoding="utf-8-sig")
 area_direct[area_direct["area"].isin(AREAS)]["area"].value_counts().to_csv(RES / "result_H1_area_n.csv", encoding="utf-8-sig")
 
-# H1 키워드 네트워크: 부정 문장이 많은 상위 3개 영역
-print("  키워드 네트워크 계산 중...")
-net_areas = h1_dir.index[h1_dir.index.isin(AREAS)].tolist()
-net_areas = area_direct[area_direct["pred"] == "부정"]["area"].value_counts().reindex(AREAS).dropna().sort_values(ascending=False).index[:3]
-fig, axes = plt.subplots(1, 3, figsize=(20, 7.5))
-net_rows = []
-for ax, a in zip(axes, net_areas):
+# H1 부정 문장 상위 명사: 정책 영역별 (직접 태그)
+print("  영역별 부정 문장 명사 집계 중...")
+fig, axes = plt.subplots(2, 3, figsize=(15, 8.5))
+kw_rows = []
+for ax, a in zip(axes.ravel(), order):
     texts = area_direct.loc[(area_direct["area"] == a) & (area_direct["pred"] == "부정"), "sentence"]
-    docs = [list(dict.fromkeys(nouns(t))) for t in texts]
-    freq = pd.Series([w for d in docs for w in d]).value_counts()
-    keep = set(freq.head(25).index)
-    pairs = pd.Series([tuple(sorted(p)) for d in docs for p in combinations([w for w in d if w in keep], 2)]).value_counts()
-    pairs = pairs[pairs >= max(3, pairs.quantile(0.7))]
-    G = nx.Graph()
-    for (u, v), w in pairs.items():
-        G.add_edge(u, v, weight=w)
-    if G.number_of_nodes() == 0:
-        ax.set_axis_off(); continue
-    pos = nx.spring_layout(G, k=0.9, seed=42, weight="weight")
-    nx.draw_networkx_edges(G, pos, ax=ax, width=[0.3 + 3 * G[u][v]["weight"] / pairs.max() for u, v in G.edges()],
-                           edge_color="#BBBBBB")
-    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=[150 + 2500 * freq[n] / freq.max() for n in G.nodes()],
-                           node_color=COLOR["부정"], alpha=0.75)
-    nx.draw_networkx_labels(G, pos, ax=ax, font_family=plt.rcParams["font.family"][0], font_size=12)
-    ax.set_title(f"{a} — 부정 문장 키워드 네트워크 (n={len(texts):,})", fontsize=14)
-    ax.set_axis_off()
-    net_rows += [{"area": a, "noun": w, "freq": n} for w, n in freq.head(25).items()]
-save(fig, "result_H1_keyword_network.png")
-pd.DataFrame(net_rows).to_csv(RES / "result_H1_negative_keywords.csv", index=False, encoding="utf-8-sig")
+    vc = pd.Series([w for t in texts for w in set(nouns(t))]).value_counts().head(12)   # 한 문장에서 같은 명사는 1번만 셈
+    ax.barh(vc.index[::-1], vc.values[::-1], color=COLOR["부정"])
+    ax.set_title(f"{a} (부정 {len(texts):,}문장)")
+    kw_rows += [{"area": a, "rank": i + 1, "noun": w, "freq": n} for i, (w, n) in enumerate(vc.items())]
+fig.suptitle("정책 영역별 부정 문장 상위 명사 (해당 명사가 나온 문장 수)")
+save(fig, "result_H1_negative_keywords.png")
+pd.DataFrame(kw_rows).to_csv(RES / "result_H1_negative_keywords.csv", index=False, encoding="utf-8-sig")
 
 # H2 시기별
 mt = pd.crosstab(rel["month"], rel["pred"], normalize="index").reindex(columns=["긍정", "부정"]).rolling(3, min_periods=1).mean()
