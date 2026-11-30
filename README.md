@@ -474,11 +474,11 @@ ELECTRA [[10]](https://arxiv.org/abs/2003.10555)는 문장 일부 토큰을 바�
   | `search_sentences` | 단어·라벨·정책 영역·성향·기간 조건으로 문장 검색 | "늘봄학교 관련 부정 문장 보여줘" |
   | `list_options` | 사용할 수 있는 정책 영역·언론사·기간 목록 | "어떤 언론사가 있어?" |
 
-  <img src="images/monitor_1.png" alt="모니터링 도구 실행 예 1" width="760">
+  <img src="images/monitor_demo_1.png" alt="모니터링 도구 실행 예 1" width="700">
 
   *그림 8-1. 비율 질문 예: "정책영역별 긍정·부정 비율 알려줘" → Gemini가 `tone_summary` 도구를 골라 실행*
 
-  <img src="images/monitor_2.png" alt="모니터링 도구 실행 예 2" width="760">
+  <img src="images/monitor_demo_2.png" alt="모니터링 도구 실행 예 2" width="100%">
 
   *그림 8-2. 문장 검색 예: "부모급여 관련 긍정 문장 보여줘" → `search_sentences(keyword="부모급여", label="긍정")` 실행. 한 번 실행하면 '종료'를 입력할 때까지 질문을 계속 받는다*
 
